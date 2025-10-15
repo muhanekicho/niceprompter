@@ -289,8 +289,8 @@ If you use this code or methodology, please cite:
 ## Contact
 
 For questions or issues:
-- **GitHub Issues**: [repository link]
-- **Email**: [your email]
+- **GitHub Issues**: https://github.com/muhanekicho/niceprompter
+- **Email**: muhanekicho@proton.me
 - **Pre-registration**: https://osf.io/3y9gb/
 
 ---
