@@ -64,7 +64,13 @@ mmlu_data.tar
 # Temporary files
 *.tmp
 temp_*
-test_*
+test_*.txt
+test_*.csv
+test_output*
+
+# Allow actual test files
+!test_e2e.py
+!test_*.py
 
 # MacOS
 .DS_Store
@@ -93,3 +99,4 @@ nosetests.xml
 *.prof
 *.lprof
 mmlu_source/
+test_api_connectivity.py

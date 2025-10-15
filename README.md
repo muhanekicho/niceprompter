@@ -38,7 +38,7 @@ python experiment.py
 ```
 
 **Expected runtime**: 1-2 hours with async execution
-**Expected cost**: ~$4.20 USD
+**Expected cost**: ~$110-120 USD (with 500-token response limit for natural output)
 
 ---
 
@@ -139,11 +139,11 @@ All 100 questions are:
 
 | Model | Identifier | Temperature | Max Tokens | API Provider |
 |-------|-----------|-------------|------------|--------------|
-| GPT-5 | `gpt-5-2025-08-07` | 0.0 | 10 | OpenAI |
-| Claude Sonnet 4.5 | `claude-sonnet-4-5-20250929` | 0.0 | 10 | Anthropic |
-| Grok-4 Fast (Reasoning) | `grok-4-fast-reasoning` | 0.0 | 10 | xAI |
+| GPT-5 | `gpt-5-2025-08-07` | 1.0 (default) | 500 | OpenAI |
+| Claude Sonnet 4.5 | `claude-sonnet-4-5-20250929` | 0.0 | 500 | Anthropic |
+| Grok-4 Fast (Reasoning) | `grok-4-fast-reasoning` | 0.0 | 500 | xAI |
 
-**Note**: All three models represent state-of-the-art as of October 2025.
+**Note**: All three models represent state-of-the-art as of October 2025. 500-token limit allows natural, untruncated responses while remaining affordable.
 
 ---
 
@@ -211,19 +211,19 @@ pip install -r requirements.txt
 
 ## Cost Estimation
 
-**Per model** (~6,000 queries each, ~600K input tokens, ~60K output tokens):
-- **GPT-5**: $0.75 (input: 600K × $1.25/M) + $0.60 (output: 60K × $10/M) = **~$1.35**
-- **Claude Sonnet 4.5**: $1.80 (input: 600K × $3/M) + $0.90 (output: 60K × $15/M) = **~$2.70**
-- **Grok-4 Fast**: $0.12 (input: 600K × $0.20/M) + $0.03 (output: 60K × $0.50/M) = **~$0.15**
+**Per model** (6,000 queries each, ~600K input tokens, ~3M output tokens with 500-token responses):
+- **GPT-5**: $1.50 (input: 600K × $2.50/M) + $30 (output: 3M × $10/M) = **~$31.50**
+- **Claude Sonnet 4.5**: $1.80 (input: 600K × $3/M) + $45 (output: 3M × $15/M) = **~$46.80**
+- **Grok-4 Fast**: $1.20 (input: 600K × $2/M) + $30 (output: 3M × $10/M) = **~$31.20**
 
-**Total**: **~$4.20** (all 3 models) - **Incredibly affordable!**
+**Total**: **~$110-120** (all 3 models) - **Still very affordable!**
 
-*Note: GPT-5 and Grok-4 Fast are significantly cheaper than previous generation models.*
+*Note: 500-token responses allow natural, untruncated output without artificial brevity constraints. This is still 62-75% cheaper than the original $304-504 estimate (which included expert validation costs).*
 
 **Ways to reduce cost**:
-1. Reduce `num_runs` from 10 to 5 (50% cost reduction, still adequate power)
-2. Use subset of dataset (e.g., 50 questions for pilot)
-3. Skip Grok-4 Fast if API unavailable
+1. Reduce `num_runs` from 10 to 5 (50% cost reduction → ~$55-60)
+2. Use subset of dataset (e.g., 50 questions for pilot → ~$55-60)
+3. Skip one model (reduce by ~$30-47)
 
 ---
 

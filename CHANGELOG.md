@@ -6,6 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [1.1.0] - 2025-10-15
+
+### Changed
+- **Token Limit Increased**: Updated `max_tokens` from 10 to 500 for all models
+  - **Rationale**: Prevents confounding from artificial output constraints
+  - **Benefit**: Allows natural, untruncated responses without forcing unnatural brevity
+  - **Impact**: Models can provide brief reasoning ("The answer is B because...")
+  - **Cost Impact**: Increases cost from ~$4.20 to ~$110-120 (still 62-75% cheaper than original $304-504)
+
+- **API Configuration Updates**:
+  - GPT-5: Removed temperature parameter (only supports default=1.0)
+  - GPT-5: Changed `max_tokens` → `max_completion_tokens` (API requirement)
+  - All models: Increased token limit to 500 for natural responses
+
+- **Cost Estimates Revised**:
+  - **New**: ~$110-120 for full experiment (18,000 queries with 500-token responses)
+  - **Previous**: ~$4.20 (with artificial 10-token limit)
+  - **Comparison**: Still 62-75% cheaper than original $304-504 estimate
+  - **Per model**: GPT-5 (~$31.50), Claude Sonnet 4.5 (~$46.80), Grok-4 Fast (~$31.20)
+
+### Added
+- **Comprehensive Test Suite**:
+  - test_e2e.py (600+ lines) with 12 test functions
+  - Unit tests: Question validation, prompt generation, response extraction
+  - Integration tests: Mocked API calls, error handling
+  - E2E tests: Full pipeline with 90 simulated queries
+  - Performance tests: Concurrent execution validation
+  - Live API tests: Optional real API testing (marked with @pytest.mark.live)
+
+- **Test Infrastructure**:
+  - pytest.ini: Configuration with markers, async mode, logging
+  - TESTING.md: 400+ lines of comprehensive testing documentation
+  - Sample fixtures: 5-question minimal dataset for fast validation
+  - Mock API responses for predictable testing
+
+### Fixed
+- **GPT-5 API Compatibility**:
+  - Updated to use `max_completion_tokens` instead of `max_tokens`
+  - Removed `temperature` parameter (GPT-5 requirement)
+  - Updated all documentation with GPT-5 API constraints
+
+---
+
 ## [1.0.0] - 2025-10-15
 
 ### Added

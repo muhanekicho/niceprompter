@@ -6,7 +6,7 @@
 
 **Date**: October 15, 2025
 **Status**: Pre-registration ready
-**Estimated Cost**: ~$4.20 USD
+**Estimated Cost**: ~$110-120 USD
 **Estimated Runtime**: 1-2 hours
 
 ---
@@ -276,21 +276,25 @@ Problem: "Dragon eating its own tail" (circularity)
 
 **Critical parameters**:
 ```python
-temperature = 0.0          # Maximum determinism
-max_tokens = 10            # Sufficient for single letter
+temperature = 0.0 (Claude/Grok) or default=1.0 (GPT-5)  # Maximum determinism where supported
+max_tokens = 500           # Allows natural responses without truncation
 system_message = "Forget all previous context"  # Session independence
 ```
 
-**Why temperature=0?**
+**Why temperature=0 (or default)?**
 - Reduces stochastic variance
 - Tests "most likely response" not "response distribution"
 - Standard for evaluation benchmarks
-- Note: 10 runs still capture residual variance
+- Note: GPT-5 only supports default temperature=1.0
+- 10 runs still capture residual variance
 
-**Why max_tokens=10?**
-- Sufficient for "A", "B", "C", "D" plus minimal formatting
-- Prevents lengthy explanations (faster, cheaper)
-- Forces concise responses (tests instruction-following)
+**Why max_tokens=500?**
+- Allows natural, untruncated responses
+- Prevents confounding from artificial output constraints
+- Models can provide brief reasoning if needed ("The answer is B because...")
+- Avoids introducing artifacts from mid-response truncation
+- More realistic than 10-token limit which forces unnatural brevity
+- Still affordable: ~$110-120 total cost (vs original $304-504)
 
 ---
 
@@ -636,10 +640,10 @@ statsmodels==0.14.1
 ### 12.2 Resource Requirements
 
 **Financial**:
-- API calls: ~$4.20
+- API calls: ~$110-120 (with 500 token responses for natural, untruncated output)
 - Computing: Free (local execution, async)
 - MMLU dataset: Free (open benchmark)
-- **Total**: ~$4.20
+- **Total**: ~$110-120 (still 62-75% cheaper than original $304-504 estimate)
 
 **Human resources**:
 - Primary investigator: 40-60 hours (reduced by removing expert validation)
@@ -726,9 +730,9 @@ statsmodels==0.14.1
 
 **Why 100 questions instead of 50 or 200?**
 - Power analysis: 100 sufficient for d=0.2 detection
-- Expert validation: Feasible to validate 100 with high rigor
-- Cost: Balances precision with budget (~$4 for 100q, highly affordable)
-- Pilot testing: 30 participants × 100 questions = 50 hours (manageable)
+- MMLU benchmark: 100 questions from validated dataset (no custom validation needed)
+- Cost: Balances precision with budget (~$110-120 for 100q with 500-token responses, highly affordable)
+- Coverage: 20 questions per domain ensures balanced representation
 
 ---
 

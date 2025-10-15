@@ -387,7 +387,7 @@ async def query_gpt5(prompt: str, temperature: float = 0) -> Tuple[str, float, O
                 {"role": "system", "content": "Forget all previous context."},
                 {"role": "user", "content": prompt}
             ],
-            max_completion_tokens=10  # GPT-5 uses max_completion_tokens instead of max_tokens
+            max_completion_tokens=500  # Allow natural responses without truncation
         )
         latency = (time.time() - start_time) * 1000
         return response.choices[0].message.content.strip(), latency, None
@@ -414,7 +414,7 @@ async def query_claude_sonnet45(prompt: str, temperature: float = 0) -> Tuple[st
     try:
         response = anthropic_client.messages.create(
             model="claude-sonnet-4-5-20250929",
-            max_tokens=10,
+            max_tokens=500,  # Allow natural responses without truncation
             temperature=temperature,
             messages=[
                 {"role": "user", "content": f"Forget all previous context.\n\n{prompt}"}
@@ -458,7 +458,7 @@ async def query_grok4_fast(prompt: str, temperature: float = 0) -> Tuple[str, fl
                 {"role": "user", "content": prompt}
             ],
             "temperature": temperature,
-            "max_tokens": 10
+            "max_tokens": 500  # Allow natural responses without truncation
         }
 
         async with aiohttp.ClientSession() as session:
