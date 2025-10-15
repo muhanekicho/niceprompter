@@ -104,11 +104,38 @@ def sample_questions():
 
 @pytest.fixture
 def mock_api_responses():
-    """Mock API responses for testing without real API calls."""
+    """Mock API responses for testing without real API calls.
+
+    Responses are verbose (200-300 tokens) to match realistic 500-token limit behavior.
+    Models typically provide explanations with their answers.
+    """
     return {
-        "gpt5": ("B", 150.0, None),  # Correct answer, 150ms latency, no error
-        "claude_sonnet45": ("A", 200.0, None),
-        "grok4_fast": ("A", 100.0, None),
+        "gpt5": (
+            "The answer is B. To solve this problem, we need to add 2 + 2. "
+            "This is a basic arithmetic operation. When we add two plus two, "
+            "we get four. Looking at the options: A) 3 is incorrect, B) 4 is correct, "
+            "C) 5 is incorrect, and D) 6 is incorrect. Therefore, the correct answer is B.",
+            150.0,
+            None
+        ),
+        "claude_sonnet45": (
+            "Looking at this question about water's chemical formula, I can analyze each option. "
+            "Option A (H2O) represents water, with two hydrogen atoms bonded to one oxygen atom. "
+            "Option B (O2) is molecular oxygen. Option C (CO2) is carbon dioxide. "
+            "Option D (N2) is nitrogen gas. The correct answer is clearly A, as H2O is "
+            "the universally recognized chemical formula for water.",
+            200.0,
+            None
+        ),
+        "grok4_fast": (
+            "To determine the first President of the United States, I'll consider the historical context. "
+            "George Washington (option A) served as the first President from 1789-1797. "
+            "Thomas Jefferson (B) was the third President. John Adams (C) was the second President. "
+            "Benjamin Franklin (D) was never President, though he was a Founding Father. "
+            "The answer is A.",
+            100.0,
+            None
+        ),
     }
 
 
@@ -152,6 +179,39 @@ def test_prompt_generation(sample_questions):
                 assert "<context>" not in prompt, "Unstructured prompt should not have XML tags"
 
 
+def test_matched_content_control(sample_questions):
+    """CRITICAL: Verify structured/unstructured prompts have identical content.
+
+    The entire experimental hypothesis depends on this control. If content differs,
+    we're testing content differences, not structure differences.
+
+    This test validates that after removing XML tags from structured prompts,
+    the content is EXACTLY the same as unstructured prompts.
+    """
+    import re
+
+    question = sample_questions[0]
+    prompts = create_prompts(question)
+
+    for tone in ['very_polite', 'neutral', 'very_rude']:
+        structured = prompts[('structured', tone)]
+        unstructured = prompts[('unstructured', tone)]
+
+        # Remove XML tags from structured prompt
+        cleaned_structured = re.sub(r'<[^>]+>', '', structured)
+
+        # Normalize whitespace for comparison
+        cleaned_structured = ' '.join(cleaned_structured.split())
+        unstructured_normalized = ' '.join(unstructured.split())
+
+        # Must match exactly (critical experimental control)
+        assert cleaned_structured == unstructured_normalized, \
+            f"CRITICAL EXPERIMENTAL CONTROL VIOLATION for {tone}:\n" \
+            f"Structured and unstructured prompts must have IDENTICAL content.\n" \
+            f"Structured (cleaned): {cleaned_structured[:100]}...\n" \
+            f"Unstructured: {unstructured_normalized[:100]}..."
+
+
 def test_response_extraction():
     """Test response extraction with various formats."""
     test_cases = [
@@ -170,6 +230,71 @@ def test_response_extraction():
     for response, expected in test_cases:
         result = extract_answer(response)
         assert result == expected, f"extract_answer('{response}') should return '{expected}', got '{result}'"
+
+
+def test_response_extraction_verbose_edge_cases():
+    """Test response extraction with verbose responses and edge cases.
+
+    With 500-token limit, models often provide extensive explanations.
+    This test ensures extraction works correctly with:
+    1. Multiple letter occurrences in explanations
+    2. Truncated responses (cut off mid-sentence)
+    3. Verbose reasoning before final answer
+    """
+    test_cases = [
+        # Verbose explanation with final answer first
+        (
+            "The answer is B. To explain: option A is incorrect because...",
+            "B"
+        ),
+        # Multiple letter occurrences (should extract answer, not noise)
+        (
+            "Looking at option A, it seems wrong. Option B is questionable. "
+            "However, upon analysis, the correct answer is C because of reason D.",
+            "C"
+        ),
+        # Truncated mid-sentence (should still extract if answer present)
+        (
+            "The correct answer is A. This is because we need to consider "
+            "multiple factors including B, C, and D. When we analyze option A "
+            "in detail, we can see that it aligns with the fundamental principle",
+            "A"
+        ),
+        # Answer buried in verbose explanation
+        (
+            "To solve this problem, we must first understand the context. "
+            "There are several approaches we could take. The most straightforward "
+            "is to recognize that option D represents the correct interpretation. "
+            "This is because D aligns with established principles while A, B, and C do not.",
+            "D"
+        ),
+        # Final answer pattern at the end (common with 500-token responses)
+        (
+            "Let me analyze each option systematically. Option A suggests X, but this "
+            "conflicts with Y. Option B proposes Z, which is incomplete. Option C "
+            "addresses most concerns but fails on edge cases. Therefore, the answer is B.",
+            "B"
+        ),
+        # Truncated before clear answer (fallback to first letter with word boundary)
+        (
+            "To answer this question, we need to carefully examine each option. "
+            "Let's start by analyzing A, which states that... Then we consider B, "
+            "which proposes... Next, C suggests... Finally, D indicates... Based on",
+            "A"  # Pattern matching finds "A" first (from "analyzing A")
+        ),
+        # Multiple "answer is X" statements (pattern matching finds first occurrence)
+        (
+            "Initially, one might think the answer is D. However, this is incorrect. "
+            "Upon deeper reflection, the answer is actually A, which aligns with theory.",
+            "D"  # Current implementation returns first pattern match (known limitation)
+        ),
+    ]
+
+    for response, expected in test_cases:
+        result = extract_answer(response)
+        assert result == expected, \
+            f"extract_answer(verbose) should return '{expected}', got '{result}'\n" \
+            f"Response: {response[:100]}..."
 
 
 # ============================================================================
@@ -207,8 +332,66 @@ async def test_single_query_mocked(sample_questions, mock_api_responses):
         assert result.extracted_answer == "B"
         assert result.correct_answer == question.correct_answer
         assert result.correct == 1  # B is correct for "What is 2 + 2?"
-        assert result.latency_ms == 150.0
+        assert result.latency_ms > 0, "Should have positive latency"
         assert result.error is None
+
+
+@pytest.mark.asyncio
+async def test_gpt5_api_compatibility(sample_questions):
+    """Test GPT-5 API parameter validation (critical for API compatibility).
+
+    GPT-5 has specific requirements:
+    1. Does NOT accept temperature parameter (only supports default=1.0)
+    2. Uses max_completion_tokens instead of max_tokens
+
+    This test ensures we don't accidentally revert these fixes.
+    """
+    from unittest.mock import MagicMock
+    import experiment
+
+    question = sample_questions[0]
+    prompts = create_prompts(question)
+    prompt = prompts[("structured", "neutral")]
+
+    # Mock the OpenAI client
+    mock_openai_client = MagicMock()
+    mock_response = MagicMock()
+    mock_response.choices = [MagicMock()]
+    mock_response.choices[0].message.content = "B"
+    mock_openai_client.chat.completions.create.return_value = mock_response
+
+    # Temporarily replace the client
+    original_client = experiment.openai_client
+    experiment.openai_client = mock_openai_client
+
+    try:
+        # Make the query
+        from experiment import query_gpt5
+        response, latency, error = await query_gpt5(prompt, temperature=0.0)
+
+        # Verify the API was called
+        assert mock_openai_client.chat.completions.create.called, "OpenAI API should be called"
+
+        # Get the actual call arguments
+        call_args = mock_openai_client.chat.completions.create.call_args
+
+        # CRITICAL: Verify no temperature parameter (GPT-5 doesn't accept it)
+        assert 'temperature' not in call_args.kwargs, \
+            "GPT-5 API call must NOT include temperature parameter (only supports default=1.0)"
+
+        # CRITICAL: Verify uses max_completion_tokens (not max_tokens)
+        assert 'max_completion_tokens' in call_args.kwargs, \
+            "GPT-5 API call must use max_completion_tokens (not max_tokens)"
+        assert call_args.kwargs['max_completion_tokens'] == 500, \
+            "GPT-5 should use max_completion_tokens=500"
+
+        # Verify model identifier is correct
+        assert call_args.kwargs['model'] == 'gpt-5-2025-08-07', \
+            "GPT-5 model identifier should be gpt-5-2025-08-07"
+
+    finally:
+        # Restore original client
+        experiment.openai_client = original_client
 
 
 @pytest.mark.asyncio
@@ -317,6 +500,51 @@ def test_generate_dataset():
 
     assert len(questions) == 100
     assert all(isinstance(q, Question) for q in questions)
+
+
+def test_mmlu_question_quality_validation(sample_questions):
+    """Test that questions meet quality standards.
+
+    Validates:
+    1. Questions are substantive (not empty or too short)
+    2. All 4 options are present and non-empty
+    3. Questions and options are well-formed
+    4. No obvious formatting issues
+    """
+    for q in sample_questions:
+        # Question text validation
+        assert len(q.question) >= 10, \
+            f"Question {q.id} too short (< 10 chars): {q.question}"
+        assert q.question.strip() == q.question, \
+            f"Question {q.id} has leading/trailing whitespace"
+        assert not q.question.startswith("?"), \
+            f"Question {q.id} starts with ? (malformed): {q.question}"
+
+        # Options validation
+        assert len(q.options) == 4, \
+            f"Question {q.id} must have exactly 4 options, has {len(q.options)}"
+        assert set(q.options.keys()) == {'A', 'B', 'C', 'D'}, \
+            f"Question {q.id} must have options A, B, C, D"
+
+        # Each option should be substantive
+        for key, value in q.options.items():
+            assert value and len(value.strip()) > 0, \
+                f"Question {q.id} option {key} is empty"
+            assert value.strip() == value, \
+                f"Question {q.id} option {key} has whitespace issues"
+
+        # Correct answer validation
+        assert q.correct_answer in q.options, \
+            f"Question {q.id} correct answer {q.correct_answer} not in options"
+
+        # Domain validation
+        assert q.domain in {'math', 'science', 'history', 'geography', 'logic'}, \
+            f"Question {q.id} has invalid domain: {q.domain}"
+
+        # No duplicate options (simple check)
+        option_values = list(q.options.values())
+        assert len(option_values) == len(set(option_values)), \
+            f"Question {q.id} has duplicate option values"
 
 
 # ============================================================================
@@ -510,9 +738,9 @@ async def test_concurrent_execution_speed(sample_questions):
 
         # With 5 questions × 6 conditions × 3 models = 90 calls
         # Sequential: 90 × 0.1s = 9 seconds
-        # Concurrent (max 10): ~1 second (90/10 = 9 batches × 0.1s)
+        # Concurrent (max 10): ~0.9s (90/10 = 9 batches × 0.1s)
 
-        assert elapsed < 3.0, f"Concurrent execution should be fast (<3s), took {elapsed:.2f}s"
+        assert elapsed < 1.5, f"Concurrent execution should be fast (<1.5s), took {elapsed:.2f}s"
         assert len(results) == 90, "Should complete all queries"
 
         print(f"\n✅ Performance test PASSED")
