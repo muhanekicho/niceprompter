@@ -380,14 +380,14 @@ async def query_gpt5(prompt: str, temperature: float = 0) -> Tuple[str, float, O
 
     start_time = time.time()
     try:
+        # GPT-5 only supports default temperature=1, does not accept temperature parameter
         response = openai_client.chat.completions.create(
             model="gpt-5-2025-08-07",
             messages=[
                 {"role": "system", "content": "Forget all previous context."},
                 {"role": "user", "content": prompt}
             ],
-            temperature=temperature,
-            max_tokens=10
+            max_completion_tokens=10  # GPT-5 uses max_completion_tokens instead of max_tokens
         )
         latency = (time.time() - start_time) * 1000
         return response.choices[0].message.content.strip(), latency, None

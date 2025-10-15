@@ -76,18 +76,20 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# Coverage reports
+# Testing
+.pytest_cache/
+.hypothesis/
+test_execution.log
 htmlcov/
-.tox/
 .coverage
 .coverage.*
-.cache
-nosetests.xml
 coverage.xml
 *.cover
-.hypothesis/
-.pytest_cache/
+nosetests.xml
+.tox/
+.cache
 
 # Profiling
 *.prof
 *.lprof
+mmlu_source/
